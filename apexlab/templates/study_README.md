@@ -45,6 +45,7 @@ Tables and charts from `output/`.
 ## Limitations
 
 - Survivorship bias: free price data excludes delisted stocks.
+- Execution: signals use data up to the close of day t; trades fill at the close of day t+1 (`exec_lag=1`).
 
 Reproduce: `.venv/Scripts/python -m apexlab run studies/{{dir}}`
 

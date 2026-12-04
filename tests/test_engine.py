@@ -15,13 +15,13 @@ def frame(**cols):
 def test_buy_and_hold_matches_price_ratio():
     p = frame(A=[100, 110, 99, 120])
     w = frame(A=[1, 1, 1, 1])
-    assert run_backtest(p, w, ZERO_COSTS).equity().iloc[-1] == pytest.approx(1.2)
+    assert run_backtest(p, w, ZERO_COSTS, exec_lag=0).equity().iloc[-1] == pytest.approx(1.2)
 
 
 def test_no_lookahead():
     p = frame(A=[100, 110, 99, 120])
     w = frame(A=[0, 1, 0, 0])  # decided at close of day 1
-    g = run_backtest(p, w, ZERO_COSTS).gross
+    g = run_backtest(p, w, ZERO_COSTS, exec_lag=0).gross
     r2 = 99 / 110 - 1
     assert g.iloc[2] == pytest.approx(r2)
     assert g.iloc[1] == 0 and g.iloc[3] == 0
@@ -30,7 +30,7 @@ def test_no_lookahead():
 def test_equal_weight_two_assets_hand_computed():
     p = frame(A=[100, 110, 99, 120], B=[50, 50, 55, 44])
     w = frame(A=[0.5] * 4, B=[0.5] * 4)
-    g = run_backtest(p, w, ZERO_COSTS).gross
+    g = run_backtest(p, w, ZERO_COSTS, exec_lag=0).gross
     r = p / p.shift(1) - 1
     for t in range(1, 4):
         assert g.iloc[t] == pytest.approx(0.5 * r["A"].iloc[t] + 0.5 * r["B"].iloc[t])
@@ -39,7 +39,7 @@ def test_equal_weight_two_assets_hand_computed():
 def test_costs_charged_on_entry_only():
     p = frame(A=[100, 110, 99, 120])
     w = frame(A=[0, 1, 1, 1])
-    res = run_backtest(p, w, IndiaDeliveryCosts())
+    res = run_backtest(p, w, IndiaDeliveryCosts(), exec_lag=0)
     assert res.costs.iloc[1] == pytest.approx(IndiaDeliveryCosts().rate("buy"))
     assert res.costs.iloc[2] == pytest.approx(0) and res.costs.iloc[3] == pytest.approx(0)
     assert res.net.iloc[1] == pytest.approx(-IndiaDeliveryCosts().rate("buy"))
@@ -48,7 +48,7 @@ def test_costs_charged_on_entry_only():
 def test_exit_charges_sell_rate():
     p = frame(A=[100, 110, 99, 120])
     w = frame(A=[1, 1, 0, 0])
-    res = run_backtest(p, w, IndiaDeliveryCosts())
+    res = run_backtest(p, w, IndiaDeliveryCosts(), exec_lag=0)
     assert res.costs.iloc[2] == pytest.approx(IndiaDeliveryCosts().rate("sell"))
     assert res.turnover.iloc[2] == pytest.approx(1.0)
 
@@ -71,7 +71,7 @@ def test_unknown_weight_column_raises():
 def test_late_listing_ok_when_unweighted():
     p = frame(A=[100, 101, 102, 103], B=[np.nan, np.nan, 50, 55])
     w = frame(A=[1, 1, 0.5, 0.5], B=[0, 0, 0.5, 0.5])  # B first held on day 3, where its return exists
-    res = run_backtest(p, w, ZERO_COSTS)
+    res = run_backtest(p, w, ZERO_COSTS, exec_lag=0)
     assert res.gross.iloc[3] == pytest.approx(0.5 * (103 / 102 - 1) + 0.5 * (55 / 50 - 1))
 
 
@@ -79,7 +79,7 @@ def test_holding_nan_price_raises():
     p = frame(A=[100, 101, 102, 103], B=[np.nan, np.nan, 50, 55])
     w = frame(A=[0.5, 0.5, 0.5, 0.5], B=[0.5, 0.5, 0.5, 0.5])
     with pytest.raises(ValueError, match=r"B.*2024-01-02"):
-        run_backtest(p, w, ZERO_COSTS)
+        run_backtest(p, w, ZERO_COSTS, exec_lag=0)
 
 
 def test_summary_keys_and_drawdown():
@@ -90,3 +90,17 @@ def test_summary_keys_and_drawdown():
     assert set(s) == {"cagr", "ann_vol", "sharpe", "max_drawdown", "avg_annual_turnover", "total_costs"}
     assert s["max_drawdown"] == pytest.approx(-0.25)
     assert res.equity().iloc[-1] == pytest.approx(0.9)
+
+
+def test_default_executes_next_day():
+    # spec §4: a signal at day t (data up to t) trades at t+1
+    p = frame(A=[100, 110, 99, 120])
+    w = frame(A=[0, 1, 0, 0])  # decided at close of day 1 -> filled at close of day 2 -> earns day 3
+    g = run_backtest(p, w, ZERO_COSTS).gross
+    assert g.iloc[2] == 0
+    assert g.iloc[3] == pytest.approx(120 / 99 - 1)
+
+
+def test_negative_exec_lag_raises():
+    with pytest.raises(ValueError, match="exec_lag"):
+        run_backtest(frame(A=[1, 2, 3, 4]), frame(A=[1, 1, 1, 1]), exec_lag=-1)
