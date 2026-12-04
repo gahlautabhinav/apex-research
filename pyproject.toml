@@ -16,6 +16,7 @@ dependencies = [
     "pyarrow>=14",
     "requests>=2.31",
     "yfinance>=0.2.40",
+    "pyyaml>=6",
 ]
 
 [project.optional-dependencies]
@@ -27,3 +28,6 @@ include = ["apexlab*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+apexlab = ["templates/*"]
