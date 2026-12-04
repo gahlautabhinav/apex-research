@@ -43,11 +43,15 @@ def load_prices(
     dl = downloader or _yfinance_downloader
     tickers = [_ticker(s) for s in symbols]
     key = {"src": "yfinance", "tickers": sorted(tickers), "start": start, "end": end}
-    raw = cached(key, lambda: dl(tickers, start, end), cache_dir=cache_dir, refresh=refresh)
 
-    failed = [s for s, t in zip(symbols, tickers) if t not in raw.columns or raw[t].isna().all()]
-    if failed:
-        raise ValueError(f"no price data for: {', '.join(failed)} (typo or delisted?)")
+    def fetch_validated() -> pd.DataFrame:
+        raw = dl(tickers, start, end)
+        failed = [s for s, t in zip(symbols, tickers) if t not in raw.columns or raw[t].isna().all()]
+        if failed:  # raise before caching, so a transient failure is never cached
+            raise ValueError(f"no price data for: {', '.join(failed)} (typo, delisted, or transient download failure?)")
+        return raw[tickers]
+
+    raw = cached(key, fetch_validated, cache_dir=cache_dir, refresh=refresh)
     out = raw[tickers].copy()
     out.columns = list(symbols)
     out.index = pd.DatetimeIndex(out.index)
