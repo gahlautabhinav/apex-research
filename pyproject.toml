@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "apexlab"
+version = "0.1.0"
+description = "Research library for economics, business and quant studies (India + China)."
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "statsmodels>=0.14",
+    "pyarrow>=14",
+    "requests>=2.31",
+    "yfinance>=0.2.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+site = ["mkdocs-material>=9.5"]
+
+[tool.setuptools.packages.find]
+include = ["apexlab*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

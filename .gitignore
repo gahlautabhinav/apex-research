@@ -1,0 +1,12 @@
+.venv/
+data/
+build/
+site/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.superpowers/
+CLAUDE.md
+CLAUDE.local.md
+*.bak*
+.env
