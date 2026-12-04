@@ -104,3 +104,10 @@ def test_default_executes_next_day():
 def test_negative_exec_lag_raises():
     with pytest.raises(ValueError, match="exec_lag"):
         run_backtest(frame(A=[1, 2, 3, 4]), frame(A=[1, 1, 1, 1]), exec_lag=-1)
+
+
+def test_weight_dates_off_calendar_raise():
+    p = frame(A=[100, 110, 99, 120])
+    w = pd.DataFrame({"A": [1.0]}, index=[pd.Timestamp("2024-01-06")])  # a Saturday, no price row
+    with pytest.raises(ValueError, match="2024-01-06"):
+        run_backtest(p, w, ZERO_COSTS)

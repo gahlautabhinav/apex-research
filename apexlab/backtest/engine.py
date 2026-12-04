@@ -56,6 +56,13 @@ def run_backtest(
     if unknown:
         raise ValueError(f"weights reference symbols with no prices: {', '.join(map(str, unknown))}")
 
+    off = weights.index.difference(prices.index)
+    if len(off):
+        raise ValueError(
+            f"weight dates not on the price calendar: {', '.join(str(d)[:10] for d in off[:5])}"
+            " (weights must be daily rows on trading days; forward-fill a rebalance schedule)"
+        )
+
     r = prices / prices.shift(1) - 1  # no forward-fill: a missing price stays missing
     w = weights.reindex(index=prices.index, columns=prices.columns).fillna(0.0)
     if (w < 0).any().any():
