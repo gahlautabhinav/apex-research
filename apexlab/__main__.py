@@ -1,9 +1,10 @@
-"""CLI: `python -m apexlab new|run ...`."""
+"""CLI: `python -m apexlab new|run|site ...`."""
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
+from apexlab.site import build_site_docs
 from apexlab.studies import REGIONS, TRACKS, new_study, run_study
 
 
@@ -21,11 +22,16 @@ def main(argv: list[str] | None = None) -> None:
     p_run = sub.add_parser("run", help="reproduce a study's outputs")
     p_run.add_argument("study_dir")
 
+    sub.add_parser("site", help="collect published studies + notes into build/site_docs")
+
     a = parser.parse_args(argv)
     if a.cmd == "new":
         print(new_study(a.slug, title=a.title, track=a.track, region=a.region, root=Path(a.root)))
     elif a.cmd == "run":
         print(run_study(Path(a.study_dir)))
+    elif a.cmd == "site":
+        published = build_site_docs(Path("."), Path("build/site_docs"))
+        print(f"site docs built: {len(published)} published studies")
 
 
 if __name__ == "__main__":
