@@ -1,0 +1,5 @@
+[{"page":1,"pages":1,"per_page":20000,"total":4},
+ [{"indicator":{"id":"NY.GDP.MKTP.KD.ZG","value":"GDP growth (annual %)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2020","value":-5.78,"unit":"","obs_status":"","decimal":1},
+  {"indicator":{"id":"NY.GDP.MKTP.KD.ZG","value":"GDP growth (annual %)"},"country":{"id":"IN","value":"India"},"countryiso3code":"IND","date":"2019","value":3.87,"unit":"","obs_status":"","decimal":1},
+  {"indicator":{"id":"NY.GDP.MKTP.KD.ZG","value":"GDP growth (annual %)"},"country":{"id":"CN","value":"China"},"countryiso3code":"CHN","date":"2020","value":2.24,"unit":"","obs_status":"","decimal":1},
+  {"indicator":{"id":"NY.GDP.MKTP.KD.ZG","value":"GDP growth (annual %)"},"country":{"id":"CN","value":"China"},"countryiso3code":"CHN","date":"2019","value":null,"unit":"","obs_status":"","decimal":1}]]
