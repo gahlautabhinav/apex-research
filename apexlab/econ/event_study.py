@@ -1,7 +1,9 @@
 """Market-model event study (MacKinlay 1997).
 
 Abnormal return = asset - (alpha + beta * market), with alpha/beta fit by OLS on an
-estimation window before each event. Windows are in trading days relative to day 0.
+estimation window before each event, excluding days inside any event's window
+so frequent events (e.g. RBI meetings) do not bias alpha/beta. Windows are in trading days
+relative to day 0.
 """
 from __future__ import annotations
 
@@ -32,6 +34,12 @@ def event_study(
     idx = data.index
     rel_days = list(range(event_window[0], event_window[1] + 1))
     cars, skipped = {}, []
+    # positions covered by any event's window: excluded from every estimation sample,
+    # so frequent events (e.g. RBI meetings ~6x/year) don't bias alpha/beta
+    positions = [idx.searchsorted(pd.Timestamp(d)) for d in event_dates]
+    contaminated = np.zeros(len(idx), dtype=bool)
+    for p in positions:
+        contaminated[max(p + event_window[0], 0) : min(p + event_window[1] + 1, len(idx))] = True
 
     for d in event_dates:
         pos = idx.searchsorted(pd.Timestamp(d))  # non-trading day -> next trading day
@@ -39,7 +47,8 @@ def event_study(
         if pos >= len(idx) or lo < 0 or hi >= len(idx):
             skipped.append(d)
             continue
-        est = data.iloc[lo : pos + est_window[1] + 1]
+        est_slice = slice(lo, pos + est_window[1] + 1)
+        est = data.iloc[est_slice][~contaminated[est_slice]]
         fit = sm.OLS(est["asset"], sm.add_constant(est["market"])).fit()
         alpha, beta = fit.params["const"], fit.params["market"]
         win = data.iloc[pos + event_window[0] : hi + 1]
