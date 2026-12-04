@@ -1,0 +1,32 @@
+"""CLI: `python -m apexlab new|run ...`."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from apexlab.studies import REGIONS, TRACKS, new_study, run_study
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="apexlab")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_new = sub.add_parser("new", help="scaffold a new study")
+    p_new.add_argument("slug")
+    p_new.add_argument("--title", required=True)
+    p_new.add_argument("--track", required=True, choices=sorted(TRACKS))
+    p_new.add_argument("--region", required=True, choices=sorted(REGIONS))
+    p_new.add_argument("--root", default="studies")
+
+    p_run = sub.add_parser("run", help="reproduce a study's outputs")
+    p_run.add_argument("study_dir")
+
+    a = parser.parse_args(argv)
+    if a.cmd == "new":
+        print(new_study(a.slug, title=a.title, track=a.track, region=a.region, root=Path(a.root)))
+    elif a.cmd == "run":
+        print(run_study(Path(a.study_dir)))
+
+
+if __name__ == "__main__":
+    main()
