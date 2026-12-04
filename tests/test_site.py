@@ -77,3 +77,10 @@ def test_rebuild_wipes_stale_files(repo):
     (out / "stale.md").write_text("old", encoding="utf-8")
     build_site_docs(repo, out)
     assert not (out / "stale.md").exists()
+
+
+def test_raw_csv_outputs_not_published(repo):
+    (repo / "studies" / "001-momentum" / "output" / "prices.csv").write_text("date,close\n", encoding="utf-8")
+    out = repo / "build"
+    build_site_docs(repo, out)
+    assert not (out / "studies" / "001-momentum" / "prices.csv").exists()

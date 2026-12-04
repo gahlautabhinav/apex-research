@@ -10,3 +10,7 @@ CLAUDE.md
 CLAUDE.local.md
 *.bak*
 .env
+# study outputs: only charts are committed (raw data never republished)
+studies/*/output/*
+!studies/*/output/*.png
+!studies/*/output/*.svg
