@@ -1,7 +1,13 @@
 """Long-only, daily-frequency backtest engine.
 
-Weights are decided at the close of day t and held over day t+1. The engine applies that
-one-day shift itself, so a caller cannot accidentally trade on information from the same bar.
+Weights in row t are decided with data up to the close of day t. By default (exec_lag=1)
+they are filled at the close of day t+1 and earn returns from t+2 on: the NSE close is a
+VWAP of the last 30 minutes, so you cannot observe it and still trade at it. exec_lag=0
+fills at the close of day t itself (idealised). The engine applies these shifts itself, so
+a caller cannot trade on information from the same bar.
+
+Weights must be daily rows on the price calendar: forward-fill a rebalance schedule first.
+Turnover is two-sided (buys + sells).
 """
 from __future__ import annotations
 
@@ -42,10 +48,20 @@ def run_backtest(
     prices: pd.DataFrame,
     weights: pd.DataFrame,
     costs: IndiaDeliveryCosts = IndiaDeliveryCosts(),
+    exec_lag: int = 1,
 ) -> BacktestResult:
+    if exec_lag < 0:
+        raise ValueError("exec_lag must be >= 0")
     unknown = [c for c in weights.columns if c not in prices.columns]
     if unknown:
         raise ValueError(f"weights reference symbols with no prices: {', '.join(map(str, unknown))}")
+
+    off = weights.index.difference(prices.index)
+    if len(off):
+        raise ValueError(
+            f"weight dates not on the price calendar: {', '.join(str(d)[:10] for d in off[:5])}"
+            " (weights must be daily rows on trading days; forward-fill a rebalance schedule)"
+        )
 
     r = prices / prices.shift(1) - 1  # no forward-fill: a missing price stays missing
     w = weights.reindex(index=prices.index, columns=prices.columns).fillna(0.0)
@@ -55,6 +71,7 @@ def run_backtest(
     if over.any():
         raise ValueError(f"weights sum above 1 on {over.idxmax().date()} (long-only, remainder is cash)")
 
+    w = w.shift(exec_lag).fillna(0.0)  # fill date
     held = w.shift(1).fillna(0.0)
     bad = (held > 0) & r.isna()
     if bad.any().any():

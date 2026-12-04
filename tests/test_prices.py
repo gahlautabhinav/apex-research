@@ -50,3 +50,18 @@ def test_missing_column_raises(tmp_path):
 def test_empty_symbols_raises(tmp_path):
     with pytest.raises(ValueError):
         load_prices([], "2024-01-01", "2024-01-05", downloader=fake_downloader([]), cache_dir=tmp_path)
+
+
+def test_failed_download_not_cached(tmp_path):
+    calls = []
+
+    def flaky(tickers, start, end):
+        calls.append(1)
+        val = np.nan if len(calls) == 1 else 1.0  # first call: transient all-NaN
+        return pd.DataFrame({"TCS.NS": [val] * 3}, index=IDX)
+
+    with pytest.raises(ValueError):
+        load_prices(["TCS"], "2024-01-01", "2024-01-05", downloader=flaky, cache_dir=tmp_path)
+    out = load_prices(["TCS"], "2024-01-01", "2024-01-05", downloader=flaky, cache_dir=tmp_path)
+    assert len(calls) == 2
+    assert out["TCS"].iloc[0] == 1.0

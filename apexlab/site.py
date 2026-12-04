@@ -1,14 +1,13 @@
 """Collect published studies, notes and static pages into a MkDocs docs folder."""
 from __future__ import annotations
 
-import re
 import shutil
 from pathlib import Path
 
 from apexlab.studies import read_frontmatter
 
 TRACK_TITLES = {"markets": "Markets", "macro": "Macro & policy", "business": "Business & industry", "craft": "Hedge-fund craft"}
-ASSETS = {".png", ".svg", ".csv"}
+ASSETS = {".png", ".svg"}  # charts only: raw data (CSV etc.) is never republished (spec §9b)
 
 
 def build_site_docs(root: Path = Path("."), out: Path = Path("build/site_docs")) -> list[str]:
