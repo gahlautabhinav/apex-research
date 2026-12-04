@@ -1,0 +1,17 @@
+site_name: "Abhinav Gahlaut — Research"
+docs_dir: build/site_docs
+site_dir: build/site
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.indexes
+  palette:
+    - scheme: default
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - scheme: slate
+      toggle: { icon: material/brightness-4, name: Light mode }
+copyright: "Research and education only, not investment advice. The author is not SEBI-registered."
+markdown_extensions:
+  - tables
+  - toc: { permalink: true }
