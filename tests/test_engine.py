@@ -146,7 +146,7 @@ def test_summary_annualises_on_calendar_time():
     z = pd.Series(0.0, index=idx)
     s = BacktestResult(gross=net, net=net, turnover=z, costs=z).summary()
     assert s["cagr"] == pytest.approx(1.0, rel=6e-3)  # n returns span n intervals (~2.006 yrs)
-    assert BacktestResult(gross=net, net=net, turnover=z, costs=z).summary(periods_per_year=252)["cagr"] > 1.5
+    assert BacktestResult(gross=net, net=net, turnover=z, costs=z).summary(periods_per_year=252)["cagr"] > 1.3  # 252/yr overstates: 4**(252/401)-1 = 1.39
 
 
 def test_cost_charged_on_end_of_day_value():
