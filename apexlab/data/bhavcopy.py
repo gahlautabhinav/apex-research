@@ -1,8 +1,8 @@
 """NSE daily bhavcopy archives: every equity traded each day, delisted companies included.
 
 Why: today's index lists only survivors. The bhavcopy is the survivorship-free record.
-Returns use CLOSE / PREVCLOSE - 1: NSE adjusts PREVCLOSE on ex-dates for splits and
-bonuses, so the return series is corporate-action adjusted (price only, no dividends).
+Returns use CLOSE / PREVCLOSE - 1 (price only, no dividends). PREVCLOSE is NOT adjusted for
+splits or bonuses (checked: AXISBANK 2014-07-28 shows -80%), so run fix_corporate_actions on them.
 Personal research use at a polite request rate; raw files are cached locally, never committed.
 """
 from __future__ import annotations
