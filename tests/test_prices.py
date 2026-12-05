@@ -65,3 +65,19 @@ def test_failed_download_not_cached(tmp_path):
     out = load_prices(["TCS"], "2024-01-01", "2024-01-05", downloader=flaky, cache_dir=tmp_path)
     assert len(calls) == 2
     assert out["TCS"].iloc[0] == 1.0
+
+
+def test_allow_missing_drops_and_records(tmp_path):
+    def dl(tickers, start, end):
+        return pd.DataFrame({"RELIANCE.NS": [1.0, 2.0, 3.0], "TCS.NS": [np.nan] * 3}, index=IDX)
+
+    out = load_prices(["RELIANCE", "TCS"], "2024-01-01", "2024-01-05", downloader=dl,
+                      cache_dir=tmp_path, allow_missing=True)
+    assert list(out.columns) == ["RELIANCE"]
+    assert out.attrs["missing"] == ["TCS"]
+
+
+def test_index_symbol_not_suffixed(tmp_path):
+    seen = []
+    load_prices(["^NSEI"], "2024-01-01", "2024-01-05", downloader=fake_downloader(seen), cache_dir=tmp_path)
+    assert seen[0] == ["^NSEI"]
