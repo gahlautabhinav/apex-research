@@ -81,3 +81,17 @@ def test_index_symbol_not_suffixed(tmp_path):
     seen = []
     load_prices(["^NSEI"], "2024-01-01", "2024-01-05", downloader=fake_downloader(seen), cache_dir=tmp_path)
     assert seen[0] == ["^NSEI"]
+
+
+def test_allow_missing_retries_failed_tickers_once(tmp_path):
+    calls = []
+
+    def dl(tickers, start, end):
+        calls.append(list(tickers))
+        if len(calls) == 1:  # transient: TCS empty on the first batch
+            return pd.DataFrame({"RELIANCE.NS": [1.0, 2.0, 3.0], "TCS.NS": [np.nan] * 3}, index=IDX)
+        return pd.DataFrame({"TCS.NS": [4.0, 5.0, 6.0]}, index=IDX)
+
+    out = load_prices(["RELIANCE", "TCS"], "2024-01-01", "2024-01-05", downloader=dl, cache_dir=tmp_path, allow_missing=True)
+    assert calls[1] == ["TCS.NS"]
+    assert list(out.columns) == ["RELIANCE", "TCS"] and out.attrs["missing"] == []

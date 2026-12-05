@@ -50,7 +50,15 @@ def load_prices(
 
     def fetch_validated() -> pd.DataFrame:
         raw = dl(tickers, start, end)
-        failed = [s for s, t in zip(symbols, tickers) if t not in raw.columns or raw[t].isna().all()]
+        empty = lambda frame, t: t not in frame.columns or frame[t].isna().all()
+        retry = [t for t in tickers if empty(raw, t)]
+        if retry and allow_missing and len(retry) < len(tickers):  # big batches drop tickers transiently: retry once
+            again = dl(retry, start, end)
+            got = [t for t in retry if not empty(again, t)]
+            if got:
+                raw = raw.reindex(columns=tickers)
+                raw[got] = again[got].reindex(raw.index)
+        failed = [s for s, t in zip(symbols, tickers) if empty(raw, t)]
         if failed and (not allow_missing or len(failed) == len(symbols)):
             # raise before caching, so a transient failure is never cached
             raise ValueError(f"no price data for: {', '.join(failed)} (typo, delisted, or transient download failure?)")

@@ -137,3 +137,22 @@ def test_rebalance_date_off_calendar_raises():
     w = frame(A=[1, 1, 1, 1])
     with pytest.raises(ValueError, match="rebalance"):
         run_backtest(p, w, ZERO_COSTS, rebalance=pd.DatetimeIndex(["2024-01-06"]))
+
+
+def test_summary_annualises_on_calendar_time():
+    idx = pd.date_range("2020-01-01", "2022-01-01", periods=401)  # ~200 rows a year, not 252
+    r = 4 ** (1 / 400) - 1
+    net = pd.Series([0.0] + [r] * 400, index=idx)  # equity x4 over 2 calendar years
+    z = pd.Series(0.0, index=idx)
+    s = BacktestResult(gross=net, net=net, turnover=z, costs=z).summary()
+    assert s["cagr"] == pytest.approx(1.0, rel=6e-3)  # n returns span n intervals (~2.006 yrs)
+    assert BacktestResult(gross=net, net=net, turnover=z, costs=z).summary(periods_per_year=252)["cagr"] > 1.5
+
+
+def test_cost_charged_on_end_of_day_value():
+    p = frame(A=[100, 100, 110, 110], B=[100, 100, 100, 100])
+    w = frame(A=[0.5, 0.5, 0.5, 0.5], B=[0.5, 0.5, 0.5, 0.5])
+    c = IndiaDeliveryCosts()
+    res = run_backtest(p, w, c, exec_lag=0, rebalance=pd.DatetimeIndex([IDX[0], IDX[2]]))
+    g = res.gross.iloc[2]
+    assert res.net.iloc[2] == pytest.approx((1 + g) * (1 - res.costs.iloc[2]) - 1)
