@@ -29,8 +29,17 @@ class BacktestResult:
     def equity(self) -> pd.Series:
         return (1 + self.net).cumprod()
 
-    def summary(self, periods_per_year: int = 252, rf_annual: float = 0.0) -> dict:
-        n, ppy = len(self.net), periods_per_year
+    def periods_per_year(self) -> float:
+        """Rows per calendar year, measured from the index (NSE has ~247.5, incl. weekend special sessions)."""
+        idx = self.net.index
+        if isinstance(idx, pd.DatetimeIndex) and len(idx) > 1 and idx[-1] > idx[0]:
+            return (len(idx) - 1) / ((idx[-1] - idx[0]).days / 365.25)
+        return 252.0
+
+    def summary(self, periods_per_year: float | None = None, rf_annual: float = 0.0) -> dict:
+        """CAGR, volatility, Sharpe and turnover annualised on calendar time unless periods_per_year is given."""
+        n = len(self.net)
+        ppy = periods_per_year or self.periods_per_year()
         eq = self.equity()
         std = self.net.std(ddof=1)
         rf_daily = (1 + rf_annual) ** (1 / ppy) - 1
@@ -105,7 +114,7 @@ def run_backtest(
         b, s_ = delta.clip(min=0).sum(), (-delta).clip(min=0).sum()
         gross[t], turnover[t] = g, b + s_
         cost[t] = b * buy_rate + s_ * sell_rate
-        net[t] = g - cost[t]
+        net[t] = (1 + g) * (1 - cost[t]) - 1  # costs are a fraction of end-of-day value
         cur = target
     mk = lambda a: pd.Series(a, index=dates)
     return BacktestResult(gross=mk(gross), net=mk(net), turnover=mk(turnover), costs=mk(cost))
