@@ -21,7 +21,9 @@ def _yfinance_downloader(tickers: list[str], start: str, end: str) -> pd.DataFra
 
 
 def _ticker(symbol: str) -> str:
-    return symbol if symbol.endswith((".NS", ".BO")) else f"{symbol}.NS"
+    if symbol.startswith("^") or symbol.endswith((".NS", ".BO")):  # ^ = index (e.g. ^NSEI)
+        return symbol
+    return f"{symbol}.NS"
 
 
 def load_prices(
@@ -32,11 +34,13 @@ def load_prices(
     downloader: Downloader | None = None,
     cache_dir: Path = Path("data/cache"),
     refresh: bool = False,
+    allow_missing: bool = False,
 ) -> pd.DataFrame:
     """Adjusted close prices; columns are `symbols` exactly as passed, index is a DatetimeIndex.
 
     Raises ValueError if `symbols` is empty or any symbol came back missing or all-NaN
-    (typo or delisted) -- never silently drops a symbol.
+    (typo or delisted) -- never silently drops a symbol. With `allow_missing=True` (large
+    universes) missing symbols are dropped and listed in `result.attrs["missing"]`.
     """
     if not symbols:
         raise ValueError("symbols must not be empty")
@@ -47,12 +51,16 @@ def load_prices(
     def fetch_validated() -> pd.DataFrame:
         raw = dl(tickers, start, end)
         failed = [s for s, t in zip(symbols, tickers) if t not in raw.columns or raw[t].isna().all()]
-        if failed:  # raise before caching, so a transient failure is never cached
+        if failed and (not allow_missing or len(failed) == len(symbols)):
+            # raise before caching, so a transient failure is never cached
             raise ValueError(f"no price data for: {', '.join(failed)} (typo, delisted, or transient download failure?)")
-        return raw[tickers]
+        return raw.reindex(columns=tickers)
 
-    raw = cached(key, fetch_validated, cache_dir=cache_dir, refresh=refresh)
+    raw = cached({**key, "allow_missing": allow_missing}, fetch_validated, cache_dir=cache_dir, refresh=refresh)
     out = raw[tickers].copy()
     out.columns = list(symbols)
+    missing = [s for s in symbols if out[s].isna().all()]
+    out = out.drop(columns=missing)
+    out.attrs["missing"] = missing
     out.index = pd.DatetimeIndex(out.index)
     return out

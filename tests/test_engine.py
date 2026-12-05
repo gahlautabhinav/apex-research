@@ -111,3 +111,29 @@ def test_weight_dates_off_calendar_raise():
     w = pd.DataFrame({"A": [1.0]}, index=[pd.Timestamp("2024-01-06")])  # a Saturday, no price row
     with pytest.raises(ValueError, match="2024-01-06"):
         run_backtest(p, w, ZERO_COSTS)
+
+
+def test_rebalance_dates_hold_and_drift_between():
+    # 50/50 bought (decision day 0, filled day 1), then left to drift: no trades until next rebalance
+    p = frame(A=[100, 100, 110, 121], B=[100, 100, 100, 100])
+    w = frame(A=[0.5, 0.5, 0.5, 0.5], B=[0.5, 0.5, 0.5, 0.5])
+    res = run_backtest(p, w, ZERO_COSTS, rebalance=pd.DatetimeIndex([IDX[0]]))
+    assert res.turnover.iloc[1] == pytest.approx(1.0)        # initial buy
+    assert res.turnover.iloc[2:].sum() == pytest.approx(0)   # drift, no rebalancing
+    # buy-and-hold basket: final value = 0.5*1.21 + 0.5*1.0
+    assert res.equity().iloc[-1] == pytest.approx(1.105)
+
+
+def test_rebalance_trades_back_to_target():
+    p = frame(A=[100, 100, 110, 110], B=[100, 100, 100, 100])
+    w = frame(A=[0.5, 0.5, 0.5, 0.5], B=[0.5, 0.5, 0.5, 0.5])
+    res = run_backtest(p, w, ZERO_COSTS, exec_lag=0, rebalance=pd.DatetimeIndex([IDX[0], IDX[2]]))
+    # at close of day 2, A drifted to 0.55/1.05; rebalancing back to 0.5 trades 2*(0.5238-0.5)
+    assert res.turnover.iloc[2] == pytest.approx(2 * (0.55 / 1.05 - 0.5))
+
+
+def test_rebalance_date_off_calendar_raises():
+    p = frame(A=[100, 110, 99, 120])
+    w = frame(A=[1, 1, 1, 1])
+    with pytest.raises(ValueError, match="rebalance"):
+        run_backtest(p, w, ZERO_COSTS, rebalance=pd.DatetimeIndex(["2024-01-06"]))

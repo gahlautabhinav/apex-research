@@ -49,13 +49,19 @@ def run_backtest(
     weights: pd.DataFrame,
     costs: IndiaDeliveryCosts = IndiaDeliveryCosts(),
     exec_lag: int = 1,
+    rebalance: pd.DatetimeIndex | None = None,
 ) -> BacktestResult:
+    """Simulate a long-only portfolio.
+
+    Without `rebalance`, every weight row is a target, so the portfolio is traded back to
+    target daily. With `rebalance` (decision dates on the price calendar), only those rows
+    are targets; between fills the holdings drift with prices and nothing is traded.
+    """
     if exec_lag < 0:
         raise ValueError("exec_lag must be >= 0")
     unknown = [c for c in weights.columns if c not in prices.columns]
     if unknown:
         raise ValueError(f"weights reference symbols with no prices: {', '.join(map(str, unknown))}")
-
     off = weights.index.difference(prices.index)
     if len(off):
         raise ValueError(
@@ -63,27 +69,43 @@ def run_backtest(
             " (weights must be daily rows on trading days; forward-fill a rebalance schedule)"
         )
 
-    r = prices / prices.shift(1) - 1  # no forward-fill: a missing price stays missing
     w = weights.reindex(index=prices.index, columns=prices.columns).fillna(0.0)
     if (w < 0).any().any():
         raise ValueError("long-only engine: weights must be >= 0")
     over = w.sum(axis=1) > 1 + 1e-9
     if over.any():
-        raise ValueError(f"weights sum above 1 on {over.idxmax().date()} (long-only, remainder is cash)")
+        raise ValueError(f"weights sum above 1 on {str(over.idxmax())[:10]} (long-only, remainder is cash)")
 
-    w = w.shift(exec_lag).fillna(0.0)  # fill date
-    held = w.shift(1).fillna(0.0)
-    bad = (held > 0) & r.isna()
-    if bad.any().any():
-        date = bad.any(axis=1).idxmax()
-        syms = [c for c in bad.columns if bad.at[date, c]]
-        raise ValueError(f"holding {', '.join(syms)} on {date.date()} but its price/return is missing")
+    dates = prices.index
+    if rebalance is None:
+        decision_pos = range(len(dates))
+    else:
+        off_r = pd.DatetimeIndex(rebalance).difference(dates)
+        if len(off_r):
+            raise ValueError(f"rebalance dates not on the price calendar: {', '.join(str(d)[:10] for d in off_r[:5])}")
+        decision_pos = [dates.get_loc(d) for d in pd.DatetimeIndex(rebalance)]
+    fills = {i + exec_lag: w.iloc[i].to_numpy() for i in decision_pos if i + exec_lag < len(dates)}
 
-    rr = r.fillna(0.0)
-    gross = (held * rr).sum(axis=1)
-    drift = (held * (1 + rr)).div(1 + gross, axis=0)  # pre-rebalance weights at close t
-    delta = w - drift
-    buys = delta.clip(lower=0).sum(axis=1)
-    sells = (-delta).clip(lower=0).sum(axis=1)
-    cost = buys * costs.rate("buy") + sells * costs.rate("sell")
-    return BacktestResult(gross=gross, net=gross - cost, turnover=buys + sells, costs=cost)
+    r = (prices / prices.shift(1) - 1).to_numpy()  # no forward-fill: a missing price stays missing
+    buy_rate, sell_rate = costs.rate("buy"), costs.rate("sell")
+    n, m = r.shape
+    gross, net, turnover, cost = (np.zeros(n) for _ in range(4))
+    cur = np.zeros(m)  # weights held over day t, set at the close of day t-1
+    for t in range(n):
+        held = cur > 0
+        bad = held & np.isnan(r[t])
+        if bad.any():
+            syms = [str(c) for c, b in zip(prices.columns, bad) if b]
+            raise ValueError(f"holding {', '.join(syms)} on {str(dates[t])[:10]} but its price/return is missing")
+        rt = np.where(held, r[t], 0.0)
+        g = float(cur @ rt)
+        drift = cur * (1 + rt) / (1 + g) if held.any() else cur
+        target = fills.get(t, drift)
+        delta = target - drift
+        b, s_ = delta.clip(min=0).sum(), (-delta).clip(min=0).sum()
+        gross[t], turnover[t] = g, b + s_
+        cost[t] = b * buy_rate + s_ * sell_rate
+        net[t] = g - cost[t]
+        cur = target
+    mk = lambda a: pd.Series(a, index=dates)
+    return BacktestResult(gross=mk(gross), net=mk(net), turnover=mk(turnover), costs=mk(cost))

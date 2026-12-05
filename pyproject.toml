@@ -17,6 +17,7 @@ dependencies = [
     "requests>=2.31",
     "yfinance>=0.2.40",
     "pyyaml>=6",
+    "matplotlib>=3.8",
 ]
 
 [project.optional-dependencies]
