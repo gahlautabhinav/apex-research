@@ -68,9 +68,9 @@ def test_load_range_adds_date(tmp_path):
 
 def test_returns_panel_links_renames_and_isin_changes():
     rows = [  # OLD renamed to NEW (same ISIN); NEW later splits (new ISIN, same symbol)
-        ("2020-01-01", "OLD", "EQ", "I1", 100, 90, 5), ("2020-01-02", "NEW", "EQ", "I1", 110, 100, 5),
-        ("2020-01-03", "NEW", "EQ", "I2", 60, 55, 5),  # post-split: prevclose adjusted
-        ("2020-01-02", "BOND", "N1", "I9", 1, 1, 5),   # non-equity series dropped
+        ("2020-01-01", "OLD", "EQ", "INE1", 100, 90, 5), ("2020-01-02", "NEW", "EQ", "INE1", 110, 100, 5),
+        ("2020-01-03", "NEW", "EQ", "INE2", 60, 55, 5),  # post-split: prevclose adjusted
+        ("2020-01-02", "BOND", "N1", "INE9", 1, 1, 5),   # non-equity series dropped
     ]
     long = pd.DataFrame(rows, columns=["date", "symbol", "series", "isin", "close", "prevclose", "value"])
     long["date"] = pd.to_datetime(long["date"])
@@ -100,3 +100,11 @@ def test_fix_corporate_actions_uses_reference_then_ratio_snap():
     assert fixed.loc["2020-01-02", "GONE"] == pytest.approx(0.02)
     assert fixed.loc["2020-01-02", "ODD"] == pytest.approx(-0.47)
     assert sorted(log["method"]) == ["ratio", "reference"]
+
+
+def test_returns_panel_keeps_company_shares_only():
+    rows = [("2020-01-01", "ABC", "EQ", "INE001A01011", 10, 9, 5), ("2020-01-01", "GOLDBEES", "EQ", "INF204K01HY3", 40, 40, 5)]
+    long = pd.DataFrame(rows, columns=["date", "symbol", "series", "isin", "close", "prevclose", "value"])
+    long["date"] = pd.to_datetime(long["date"])
+    ret, _ = returns_panel(long)
+    assert list(ret.columns) == ["ABC"]
