@@ -1,8 +1,8 @@
 """NSE daily bhavcopy archives: every equity traded each day, delisted companies included.
 
 Why: today's index lists only survivors. The bhavcopy is the survivorship-free record.
-Returns use CLOSE / PREVCLOSE - 1: NSE adjusts PREVCLOSE on ex-dates for splits and
-bonuses, so the return series is corporate-action adjusted (price only, no dividends).
+Returns use CLOSE / PREVCLOSE - 1 (price only, no dividends). PREVCLOSE is NOT adjusted for
+splits or bonuses (checked: AXISBANK 2014-07-28 shows -80%), so run fix_corporate_actions on them.
 Personal research use at a polite request rate; raw files are cached locally, never committed.
 """
 from __future__ import annotations
@@ -112,3 +112,39 @@ def returns_panel(long: pd.DataFrame, series=EQUITY_SERIES) -> tuple[pd.DataFram
     val = df.pivot(index="date", columns="sec", values="value").reindex_like(ret)
     ret.columns.name = val.columns.name = None
     return ret, val
+
+
+# shares-after / shares-before for common Indian splits and bonuses (2:1 split = 2, bonus 1:1 = 2, bonus 1:2 = 1.5 ...)
+ACTION_FACTORS = (1.5, 5 / 3, 2, 2.5, 3, 4, 5, 6, 10, 20)
+
+
+def fix_corporate_actions(ret: pd.DataFrame, reference: pd.DataFrame | None = None, *, drop: float = -0.15, gap: float = 0.15,
+                          snap_drop: float = -0.3, snap_tol: float = 0.03) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Bhavcopy CLOSE/PREVCLOSE is NOT adjusted for splits/bonuses: an ex-date shows as a fake crash.
+
+    1. reference: where bhavcopy drops more than `drop` and an adjusted source (e.g. yfinance auto_adjust)
+       is at least `gap` higher that day, take the reference return. Only flagged days use it, so the
+       reference's own errors elsewhere never enter.
+    2. ratio: only where the reference has no data (e.g. delisted stocks): drops beyond `snap_drop` with
+       1+r within `snap_tol` of 1/f for a common factor f are treated as that action: r becomes (1+r)*f - 1.
+       Beyond -30% is outside NSE's 20% circuit band for non-F&O stocks, so a genuine move there is rare.
+    Returns (fixed returns, log of every change: date, symbol, raw, fixed, method).
+    """
+    fixed = ret.copy()
+    log = []
+    ref = None
+    if reference is not None:
+        ref = reference.reindex(index=ret.index, columns=ret.columns)
+        use = (ret < drop) & ref.notna() & (ref - ret > gap)
+        for d, s in use.stack()[lambda x: x].index:
+            log.append((d, s, ret.at[d, s], ref.at[d, s], "reference"))
+        fixed = fixed.where(~use, ref)
+    no_ref = ref.isna() if ref is not None else True
+    remaining = fixed.where((fixed < snap_drop) & no_ref).stack()
+    for (d, s), r in remaining.items():
+        for f in ACTION_FACTORS:
+            if abs((1 + r) * f - 1) < snap_tol:
+                fixed.at[d, s] = (1 + r) * f - 1
+                log.append((d, s, r, fixed.at[d, s], "ratio"))
+                break
+    return fixed, pd.DataFrame(log, columns=["date", "symbol", "raw", "fixed", "method"])

@@ -84,3 +84,19 @@ def test_returns_panel_links_renames_and_isin_changes():
 def test_live_one_day(tmp_path):
     df = bhavcopy_day(date(2024, 7, 8), cache_dir=tmp_path)
     assert len(df) > 1000
+
+
+def test_fix_corporate_actions_uses_reference_then_ratio_snap():
+    from apexlab.data.bhavcopy import fix_corporate_actions
+    idx = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-03"])
+    ret = pd.DataFrame({"SPLIT": [0.01, -0.80, 0.02],      # 5:1 split, reference knows it
+                        "CRASH": [0.0, -0.502, 0.0],       # genuine crash near a 2:1 ratio, reference agrees: kept
+                        "GONE": [0.0, 1 / 2 * 1.02 - 1, 0.0],  # 1:1 bonus, no reference: snapped
+                        "ODD": [0.0, -0.47, 0.0]}, index=idx)  # no reference, no clean ratio: kept
+    ref = pd.DataFrame({"SPLIT": [0.01, 0.003, 0.02], "CRASH": [0.0, -0.50, 0.0]}, index=idx)
+    fixed, log = fix_corporate_actions(ret, ref)
+    assert fixed.loc["2020-01-02", "SPLIT"] == pytest.approx(0.003)
+    assert fixed.loc["2020-01-02", "CRASH"] == pytest.approx(-0.502)
+    assert fixed.loc["2020-01-02", "GONE"] == pytest.approx(0.02)
+    assert fixed.loc["2020-01-02", "ODD"] == pytest.approx(-0.47)
+    assert sorted(log["method"]) == ["ratio", "reference"]
