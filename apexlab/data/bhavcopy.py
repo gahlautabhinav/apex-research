@@ -85,12 +85,13 @@ def load_bhavcopy(start, end, *, get=requests.get, cache_dir: Path = Path("data/
 
 
 def returns_panel(long: pd.DataFrame, series=EQUITY_SERIES) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Wide daily returns and traded value (INR), one column per security.
+    """Wide daily returns and traded value (INR), one column per company share (ISIN prefix INE).
 
     A security is a chain of rows linked by symbol or ISIN, so a rename (same ISIN) or a
     face-value split (new ISIN, same symbol) stays one column, labelled by its latest symbol.
     """
-    df = long[long["series"].isin(series)].copy()
+    # INE = company shares; INF = mutual funds/ETFs (GOLDBEES etc.), which are not stocks
+    df = long[long["series"].isin(series) & long["isin"].str.startswith("INE")].copy()
     parent: dict[str, str] = {}
 
     def find(x):
