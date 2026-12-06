@@ -1,0 +1,33 @@
+/* Research Lab vault theme. Copied into <vault>/.obsidian/snippets/apexlab.css by `apexlab vault`. */
+body {
+  --ax-panel: #12161f; --ax-border: rgba(245, 185, 66, 0.16); --ax-text: #eef0f5; --ax-muted: #8d94a8;
+  --ax-a: #f5b942; --ax-b: #38bdf8; --ax-radius: 14px; --ax-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+.theme-light { --ax-panel: #ffffff; --ax-border: rgba(160, 110, 0, 0.18); --ax-text: #16181f; --ax-muted: #5d6478; }
+
+.ax-dash .markdown-preview-view, .ax-dash.markdown-preview-view, .ax-dash .markdown-source-view.mod-cm6 .cm-scroller {
+  background: radial-gradient(1100px 480px at 0% -10%, rgba(245, 185, 66, 0.10), transparent 60%),
+              radial-gradient(900px 400px at 100% 0%, rgba(56, 189, 248, 0.08), transparent 60%);
+}
+.ax-dash h2 { font-size: 1.02em; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ax-muted); border: none; margin-top: 1.6em; }
+
+.ax-hero { padding: 26px 28px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius);
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.14), rgba(56, 189, 248, 0.08)); margin-bottom: 18px; }
+.ax-hero-tag { font-family: var(--ax-mono); font-size: 0.78em; color: var(--ax-a); letter-spacing: 0.08em; }
+.ax-hero-title { font-size: 2em; font-weight: 750; color: var(--ax-text); margin: 6px 0 4px; }
+.ax-hero-sub { color: var(--ax-muted); font-size: 0.9em; }
+
+.ax-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.ax-kpi { background: var(--ax-panel); border: 1px solid var(--ax-border); border-radius: var(--ax-radius); padding: 14px 16px; }
+.ax-kpi-n { font-family: var(--ax-mono); font-size: 1.7em; font-weight: 700; color: var(--ax-a); }
+.ax-kpi-l { color: var(--ax-text); font-weight: 600; margin-top: 2px; }
+.ax-kpi-s { color: var(--ax-muted); font-size: 0.78em; margin-top: 2px; }
+
+.ax-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.ax-card { background: var(--ax-panel); border: 1px solid var(--ax-border); border-left: 3px solid var(--ax-a);
+  border-radius: var(--ax-radius); padding: 14px 16px; }
+.ax-card-tag { font-family: var(--ax-mono); font-size: 0.75em; color: var(--ax-b); }
+.ax-card-title { font-weight: 700; color: var(--ax-text); margin: 4px 0; }
+.ax-card-body { color: var(--ax-muted); font-size: 0.88em; }
+
+.ax-note .callout[data-callout="abstract"] { border-radius: var(--ax-radius); }

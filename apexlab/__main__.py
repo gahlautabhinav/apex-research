@@ -1,4 +1,4 @@
-"""CLI: `python -m apexlab new|run|site ...`."""
+"""CLI: `python -m apexlab new|run|site|vault ...`."""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +6,7 @@ from pathlib import Path
 
 from apexlab.site import build_site_docs
 from apexlab.studies import REGIONS, TRACKS, new_study, run_study
+from apexlab.vault import build_vault
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -24,6 +25,9 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("site", help="collect published studies + notes into build/site_docs")
 
+    p_vault = sub.add_parser("vault", help="refresh the private Obsidian vault (Home, study notes, Bases)")
+    p_vault.add_argument("--out", required=True, help="vault folder, e.g. ../apex-stock/ApexLab")
+
     a = parser.parse_args(argv)
     if a.cmd == "new":
         print(new_study(a.slug, title=a.title, track=a.track, region=a.region, root=Path(a.root)))
@@ -32,6 +36,9 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "site":
         published = build_site_docs(Path("."), Path("build/site_docs"))
         print(f"site docs built: {len(published)} published studies")
+    elif a.cmd == "vault":
+        notes = build_vault(Path("."), Path(a.out))
+        print(f"vault refreshed: {len(notes)} studies -> {a.out}")
 
 
 if __name__ == "__main__":
