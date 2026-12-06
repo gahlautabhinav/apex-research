@@ -83,7 +83,8 @@ def _study_note(s: dict, attachments: list[str], my_notes: str) -> str:
             lines.append(f"- External check: correlation {keys['corr_external']:.2f} with IIM-A momentum factor")
         lines.append("")
     lines += ["## Your sections still to write", ""]
-    lines += [f"- [ ] {sec}" for sec in s["open"]] or ["- [x] all founder sections written"]
+    label = {"Results": "Interpretation of results"}
+    lines += [f"- [ ] {label.get(sec, sec)}" for sec in s["open"]] or ["- [x] all founder sections written"]
     lines += ["", "> [!tip] Write them in the study README (apex-research), not here. Use **My notes** below for thinking.", ""]
     if concepts or papers:
         lines += ["## Linked knowledge", ""]
