@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("site", help="collect published studies + notes into build/site_docs")
 
     p_vault = sub.add_parser("vault", help="refresh the private Obsidian vault (Home, study notes, Bases)")
-    p_vault.add_argument("--out", required=True, help="vault folder, e.g. ../apex-stock/ApexLab")
+    p_vault.add_argument("--out", required=True, help="vault folder, e.g. ../apex-rag")
 
     a = parser.parse_args(argv)
     if a.cmd == "new":
